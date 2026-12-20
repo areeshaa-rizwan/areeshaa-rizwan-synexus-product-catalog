@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Synexus Dark Enterprise Palette */
+  --color-canvas: #101413;
+  --color-sidebar: #0b0f0e;
+  --color-surface: #181d1b;
+  --color-elevated: #1e2523;
+  --color-inset: #141918;
+  --color-input: #131817;
+
+  --color-line-subtle: #232b29;
+  --color-line: #2c3633;
+  --color-line-strong: #3a4743;
+
+  --color-accent: #42cdbb;
+  --color-accent-hover: #35b8a7;
+  --color-mint: #a4e8de;
+
+  --color-ink: #f0f3f2;
+  --color-ink-secondary: #9aa8a4;
+  --color-ink-muted: #6e7d79;
+
+  --color-warning: #d98b4e;
+  --color-danger: #d96b6b;
+
+  /* Legacy brand scale aliases kept muted and consistent */
+  --color-brand-50: #132421;
+  --color-brand-100: #16332f;
+  --color-brand-200: #1f4d47;
+  --color-brand-600: #42cdbb;
+  --color-brand-700: #35b8a7;
+  --color-brand-800: #299386;
+  --color-brand-900: #1f7066;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #101413;
+    color: #f0f3f2;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid #42cdbb;
+    outline-offset: 2px;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: #42cdbb;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.8);
+    opacity: 0.7;
+    cursor: pointer;
+  }
+}
+
+/* Custom dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #101413;
+}
+::-webkit-scrollbar-thumb {
+  background: #2c3633;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a4743;
+}
+
+/* Reusable semantic utilities */
+.panel {
+  background-color: #181d1b;
+  border: 1px solid #2c3633;
+  border-radius: 0.5rem;
+}
+
+.panel-subtle {
+  background-color: #141918;
+  border: 1px solid #232b29;
+  border-radius: 0.5rem;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 150ms ease-out;
+}

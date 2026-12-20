@@ -1,0 +1,51 @@
+# Render Blueprint — Free Single-Service Deployment (Same-Origin API + Frontend)
+# Deploy from GitHub: https://dashboard.render.com -> New -> Blueprint
+# Note: Never commit real secrets. Fill in sync: false variables in the Render dashboard.
+
+services:
+  - type: web
+    name: synexus-product-catalog
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: TRUST_PROXY
+        value: 1
+      - key: COOKIE_SECURE
+        value: true
+      - key: COOKIE_SAME_SITE
+        value: lax
+      - key: REQUIRE_OWNER_MFA
+        value: false
+      - key: BCRYPT_ROUNDS
+        value: 12
+      - key: SESSION_TTL_HOURS
+        value: 12
+      - key: SESSION_IDLE_MINUTES
+        value: 30
+      - key: CLOUDINARY_FOLDER
+        value: synexus-catalog
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: MFA_ENCRYPTION_KEY
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: PUBLIC_SITE_URL
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

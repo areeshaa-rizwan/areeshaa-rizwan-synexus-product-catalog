@@ -1,0 +1,30 @@
+{
+  "name": "synexus-product-catalog",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-ready Product Catalog Web Platform for Synexus Softwares (SRS-CAT-001)",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c teal,blue \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
+    "dev:server": "npm run dev --workspace=server",
+    "dev:client": "npm run dev --workspace=client",
+    "build": "npm run build --workspace=server && npm run build --workspace=client",
+    "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=client",
+    "test": "npm run test --workspace=server && npm run test --workspace=client",
+    "test:server": "npm run test --workspace=server",
+    "test:client": "npm run test --workspace=client",
+    "init-owner": "npm run init-owner --workspace=server",
+    "seed": "npm run seed --workspace=server",
+    "sync-indexes": "npm run sync-indexes --workspace=server",
+    "start": "npm run start --workspace=server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
