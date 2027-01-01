@@ -90,8 +90,7 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
       '/api/v1/auth/me',
       '/api/v1/auth/logout',
       '/api/v1/auth/mfa/setup',
-      '/api/v1/auth/mfa/enable',
-      '/api/v1/auth/mfa/verify'
+      '/api/v1/auth/mfa/enable'
     ];
     if (!allowedWithoutMfa.includes(path)) {
       next(

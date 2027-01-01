@@ -143,6 +143,10 @@ export function createApp() {
 
     app.get('*', async (req, res, next) => {
       try {
+        const isAdminRoute = req.path === '/admin' || req.path.startsWith('/admin/');
+        if (isAdminRoute) {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        }
         const htmlTemplate = await fs.promises.readFile(indexHtmlPath, 'utf8');
         const settings = await SiteSettings.findOne({ key: 'default' }).lean();
         const base = (settings?.seoSiteUrl || env.publicSiteUrl).replace(/\/+$/, '');
@@ -215,6 +219,9 @@ export function createApp() {
           )
           .replace('</head>', `  <link rel="canonical" href="${escapeHtml(canonical)}" />\n  </head>`);
 
+        if (statusCode === 404) {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        }
         res.status(statusCode).type('html').send(injected);
       } catch (err) {
         next(err);

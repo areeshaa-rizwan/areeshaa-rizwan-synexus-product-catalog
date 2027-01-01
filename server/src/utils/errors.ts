@@ -28,6 +28,10 @@ export const Errors = {
     message = 'This record was modified by someone else. Please reload and try again.',
     details?: unknown
   ) => new AppError(412, 'PRECONDITION_FAILED', message, details),
+  preconditionRequired: (
+    message = 'The If-Match header is required for this request.',
+    details?: unknown
+  ) => new AppError(428, 'PRECONDITION_REQUIRED', message, details),
   unprocessable: (message: string, details?: unknown, code = 'UNPROCESSABLE_ENTITY') =>
     new AppError(422, code, message, details),
   tooManyRequests: (message = 'Too many requests. Please try again later.') =>

@@ -24,7 +24,7 @@ export async function getPublicSitePayload() {
 
   const featuredProducts = await getFeaturedOrFallbackProducts(
     settings.featuredProductIds ?? [],
-    6
+    12
   );
 
   return toPublicSiteSettingsDTO(

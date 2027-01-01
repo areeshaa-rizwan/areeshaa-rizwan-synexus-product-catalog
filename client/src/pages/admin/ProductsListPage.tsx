@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { apiRequest, buildQueryString, getExportUrl } from '../../lib/api';
 import { formatMinorUnits } from '../../lib/money';
-import type { AdminProductDTO, PaginationMeta } from '../../types/api';
+import type { AdminCategoryDTO, AdminProductDTO, PaginationMeta } from '../../types/api';
 
 export function ProductsListPage() {
   const { user } = useAuth();
@@ -16,11 +16,13 @@ export function ProductsListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const statusFilter = searchParams.get('status') ?? '';
+  const categoryFilter = searchParams.get('category') ?? '';
   const qParam = searchParams.get('q') ?? '';
   const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1);
 
   const [searchInput, setSearchInput] = useState(qParam);
   const [products, setProducts] = useState<AdminProductDTO[]>([]);
+  const [categories, setCategories] = useState<AdminCategoryDTO[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, limit: 24, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +42,7 @@ export function ProductsListPage() {
       const qs = buildQueryString({
         q: qParam || undefined,
         status: statusFilter || undefined,
+        category: categoryFilter || undefined,
         page,
         limit: 20
       });
@@ -56,7 +59,15 @@ export function ProductsListPage() {
     } finally {
       setLoading(false);
     }
-  }, [qParam, statusFilter, page]);
+  }, [qParam, statusFilter, categoryFilter, page]);
+
+  useEffect(() => {
+    apiRequest<{ success: true; data: AdminCategoryDTO[] }>('/admin/categories')
+      .then((res) => setCategories(res.data))
+      .catch(() => {
+        // Non-blocking: category dropdown simply falls back to "All categories"
+      });
+  }, []);
 
   useEffect(() => {
     void load();
@@ -193,26 +204,43 @@ export function ProductsListPage() {
           </Button>
         </form>
 
-        <div className="flex flex-wrap gap-1 rounded-md border border-line-subtle bg-inset p-1">
-          {[
-            { value: '', label: 'All' },
-            { value: 'PUBLISHED', label: 'Published' },
-            { value: 'DRAFT', label: 'Draft' },
-            { value: 'ARCHIVED', label: 'Archived' }
-          ].map((tab) => (
-            <button
-              key={tab.label}
-              type="button"
-              onClick={() => updateFilter({ status: tab.value || null })}
-              className={`rounded px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                statusFilter === tab.value
-                  ? 'bg-accent/16 text-mint'
-                  : 'text-ink-secondary hover:text-ink'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter by category"
+            value={categoryFilter}
+            onChange={(e) => updateFilter({ category: e.target.value || null })}
+            className="rounded-md border border-line bg-input px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+          >
+            <option value="">All categories</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+                {!cat.isActive ? ' (Inactive)' : ''}
+              </option>
+            ))}
+          </select>
+
+          <div className="flex flex-wrap gap-1 rounded-md border border-line-subtle bg-inset p-1">
+            {[
+              { value: '', label: 'All' },
+              { value: 'PUBLISHED', label: 'Published' },
+              { value: 'DRAFT', label: 'Draft' },
+              { value: 'ARCHIVED', label: 'Archived' }
+            ].map((tab) => (
+              <button
+                key={tab.label}
+                type="button"
+                onClick={() => updateFilter({ status: tab.value || null })}
+                className={`rounded px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  statusFilter === tab.value
+                    ? 'bg-accent/16 text-mint'
+                    : 'text-ink-secondary hover:text-ink'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

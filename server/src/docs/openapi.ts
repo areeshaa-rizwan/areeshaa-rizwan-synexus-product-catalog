@@ -8,6 +8,7 @@ export const openApiSpec = {
   },
   servers: [{ url: '/api/v1', description: 'API v1' }],
   tags: [
+    { name: 'System', description: 'Liveness and readiness probes' },
     { name: 'Public', description: 'Public catalog browsing and inquiry submission' },
     { name: 'Auth', description: 'Session authentication, MFA, password reset, and invitations' },
     { name: 'Admin Products', description: 'Product CRUD, lifecycle transitions, and Owner purge' },
@@ -31,6 +32,12 @@ export const openApiSpec = {
     }
   },
   paths: {
+    '/health/live': {
+      get: { tags: ['System'], summary: 'Liveness probe (also mounted at /health/live)', responses: { '200': { description: 'OK' } } }
+    },
+    '/health/ready': {
+      get: { tags: ['System'], summary: 'Readiness probe verifying MongoDB connectivity (also mounted at /health/ready)', responses: { '200': { description: 'Ready' }, '503': { description: 'Unavailable' } } }
+    },
     '/site': {
       get: { tags: ['Public'], summary: 'Get public site settings and featured products', responses: { '200': { description: 'OK' } } }
     },
@@ -62,6 +69,14 @@ export const openApiSpec = {
     '/categories': {
       get: { tags: ['Public'], summary: 'List active categories with published product counts', responses: { '200': { description: 'OK' } } }
     },
+    '/categories/{slug}': {
+      get: {
+        tags: ['Public'],
+        summary: 'Get an active category by slug (or 301 redirect if slug changed)',
+        parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'OK' }, '301': { description: 'Slug redirect' }, '404': { description: 'Not found or inactive' } }
+      }
+    },
     '/inquiries': {
       post: {
         tags: ['Public'],
@@ -87,6 +102,18 @@ export const openApiSpec = {
     '/auth/accept-invite': {
       post: { tags: ['Auth'], summary: 'Accept expiring staff invitation and set password', responses: { '201': { description: 'Accepted' } } }
     },
+    '/auth/change-password': {
+      post: { tags: ['Auth'], security: [{ cookieAuth: [] }, { csrfHeader: [] }], summary: 'Change password for authenticated user', responses: { '200': { description: 'Updated' }, '400': { description: 'Invalid password' }, '401': { description: 'Unauthorized' } } }
+    },
+    '/auth/mfa/setup': {
+      post: { tags: ['Auth'], security: [{ cookieAuth: [] }, { csrfHeader: [] }], summary: 'Generate TOTP secret and otpauth URI for MFA enrollment', responses: { '200': { description: 'OK' }, '401': { description: 'Unauthorized' } } }
+    },
+    '/auth/mfa/enable': {
+      post: { tags: ['Auth'], security: [{ cookieAuth: [] }, { csrfHeader: [] }], summary: 'Verify TOTP code and enable MFA for current user', responses: { '200': { description: 'Enabled' }, '400': { description: 'Invalid code' } } }
+    },
+    '/auth/mfa/disable': {
+      post: { tags: ['Auth'], security: [{ cookieAuth: [] }, { csrfHeader: [] }], summary: 'Disable MFA after verifying current password and TOTP code', responses: { '200': { description: 'Disabled' }, '400': { description: 'Invalid code' }, '401': { description: 'Unauthorized' } } }
+    },
     '/admin/dashboard': {
       get: { tags: ['Admin Products'], security: [{ cookieAuth: [] }], summary: 'Live catalog & inquiry statistics', responses: { '200': { description: 'OK' } } }
     },
@@ -94,9 +121,21 @@ export const openApiSpec = {
       get: { tags: ['Admin Products'], security: [{ cookieAuth: [] }], summary: 'List products (all statuses except purged)', responses: { '200': { description: 'OK' } } },
       post: { tags: ['Admin Products'], security: [{ cookieAuth: [] }, { csrfHeader: [] }], summary: 'Create a draft product', responses: { '201': { description: 'Created' } } }
     },
+    '/admin/products/bulk': {
+      post: { tags: ['Admin Products'], security: [{ cookieAuth: [] }, { csrfHeader: [] }], summary: 'Bulk archive or unpublish up to 100 products with per-item outcomes', responses: { '200': { description: 'Processed' }, '400': { description: 'Validation error' } } }
+    },
     '/admin/products/{id}': {
       get: { tags: ['Admin Products'], security: [{ cookieAuth: [] }], summary: 'Get product with ETag version', responses: { '200': { description: 'OK' } } },
-      patch: { tags: ['Admin Products'], security: [{ cookieAuth: [] }, { csrfHeader: [] }], summary: 'Update product (supports If-Match optimistic locking)', responses: { '200': { description: 'OK' }, '412': { description: 'Version conflict' } } },
+      patch: {
+        tags: ['Admin Products'],
+        security: [{ cookieAuth: [] }, { csrfHeader: [] }],
+        summary: 'Update product (requires If-Match header for optimistic locking)',
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'If-Match', in: 'header', required: true, schema: { type: 'string' }, description: 'Quoted current product version, e.g. "2"' }
+        ],
+        responses: { '200': { description: 'OK' }, '412': { description: 'Version conflict' }, '428': { description: 'If-Match header required' } }
+      },
       delete: { tags: ['Admin Products'], security: [{ cookieAuth: [] }, { csrfHeader: [] }], summary: 'Archive product', responses: { '200': { description: 'Archived' } } }
     },
     '/admin/products/{id}/publish': {
@@ -124,6 +163,15 @@ export const openApiSpec = {
     },
     '/admin/media/intents/{id}/complete': {
       post: { tags: ['Admin Media'], security: [{ cookieAuth: [] }, { csrfHeader: [] }], summary: 'Verify completed Cloudinary upload and save asset metadata', responses: { '201': { description: 'Verified' } } }
+    },
+    '/admin/media/jobs': {
+      get: { tags: ['Admin Media'], security: [{ cookieAuth: [] }], summary: 'List background media cleanup jobs and failure status', responses: { '200': { description: 'OK' } } }
+    },
+    '/admin/media/jobs/{id}/retry': {
+      post: { tags: ['Admin Media'], security: [{ cookieAuth: [] }, { csrfHeader: [] }], summary: 'Re-queue a failed or skipped media cleanup job', responses: { '200': { description: 'Queued' }, '404': { description: 'Not found' } } }
+    },
+    '/admin/media/reconcile': {
+      post: { tags: ['Owner'], security: [{ cookieAuth: [] }, { csrfHeader: [] }], summary: 'Expire stale upload intents and queue orphan asset cleanup (Owner only)', responses: { '200': { description: 'Reconciled' } } }
     },
     '/admin/media': {
       get: { tags: ['Admin Media'], security: [{ cookieAuth: [] }], summary: 'List media library assets with reference counts', responses: { '200': { description: 'OK' } } }

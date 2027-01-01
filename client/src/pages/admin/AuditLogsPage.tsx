@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollText, Search } from 'lucide-react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
-import { Badge, Button, EmptyState, Pagination, Skeleton } from '../../components/ui';
+import { Alert, Badge, Button, EmptyState, Pagination, Skeleton } from '../../components/ui';
 import { apiRequest, buildQueryString } from '../../lib/api';
 import type { AuditLogDTO, PaginationMeta } from '../../types/api';
 
@@ -23,9 +23,11 @@ export function AuditLogsPage() {
   const [resourceType, setResourceType] = useState('');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const qs = buildQueryString({
         q: q || undefined,
@@ -43,6 +45,8 @@ export function AuditLogsPage() {
       }>(`/admin/audit${qs}`);
       setLogs(res.data);
       setPagination(res.pagination);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load audit logs.');
     } finally {
       setLoading(false);
     }
@@ -129,9 +133,15 @@ export function AuditLogsPage() {
         </div>
       </div>
 
+      {error && (
+        <Alert variant="error" className="mb-5">
+          {error}
+        </Alert>
+      )}
+
       {loading ? (
         <Skeleton className="h-72 w-full" />
-      ) : logs.length === 0 ? (
+      ) : logs.length === 0 && !error ? (
         <EmptyState
           icon={<ScrollText className="h-5 w-5" />}
           title="No audit records found"

@@ -1,29 +1,103 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useBlocker } from 'react-router-dom';
 import { ImagePlus, Save } from 'lucide-react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { MediaPicker } from '../../components/admin/MediaPicker';
-import { Alert, Button, Input, Select, Skeleton, Textarea } from '../../components/ui';
+import { Alert, Button, ConfirmDialog, Input, Select, Skeleton, Textarea } from '../../components/ui';
 import { useSite } from '../../context/SiteContext';
 import { useToast } from '../../context/ToastContext';
 import { ApiError, apiRequest } from '../../lib/api';
-import type { AdminMediaAssetDTO, AdminSettingsDTO } from '../../types/api';
+import type { AdminMediaAssetDTO, AdminProductDTO, AdminSettingsDTO } from '../../types/api';
+
+function serializeSettings(s: AdminSettingsDTO): string {
+  return JSON.stringify({
+    businessName: s.businessName,
+    tagline: s.tagline,
+    logoAssetId: s.logoAssetId,
+    companyDescription: s.companyDescription,
+    address: s.address,
+    phone: s.phone,
+    publicEmail: s.publicEmail,
+    whatsappNumber: s.whatsappNumber,
+    businessHours: s.businessHours,
+    socialLinks: s.socialLinks,
+    homepageHeadline: s.homepageHeadline,
+    homepageSubheadline: s.homepageSubheadline,
+    homepageBannerAssetId: s.homepageBannerAssetId,
+    featuredProductIds: s.featuredProductIds ?? [],
+    aboutTitle: s.aboutTitle,
+    aboutContent: s.aboutContent,
+    contactIntro: s.contactIntro,
+    defaultCurrency: s.defaultCurrency,
+    seoDefaultTitle: s.seoDefaultTitle,
+    seoTitleTemplate: s.seoTitleTemplate,
+    seoDefaultDescription: s.seoDefaultDescription,
+    seoSiteUrl: s.seoSiteUrl,
+    seoOgImageAssetId: s.seoOgImageAssetId,
+    captchaEnabled: s.captchaEnabled,
+    captchaEscalationThreshold: Number(s.captchaEscalationThreshold) || 3
+  });
+}
 
 export function SettingsPage() {
   const { refresh: refreshPublicSite } = useSite();
   const { success } = useToast();
 
   const [form, setForm] = useState<AdminSettingsDTO | null>(null);
+  const [savedSnapshot, setSavedSnapshot] = useState<string>('');
+  const [publishedProducts, setPublishedProducts] = useState<AdminProductDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pickerField, setPickerField] = useState<'logo' | 'banner' | 'og' | null>(null);
 
   useEffect(() => {
-    apiRequest<{ success: true; data: AdminSettingsDTO }>('/admin/settings')
-      .then((res) => setForm(res.data))
+    Promise.all([
+      apiRequest<{ success: true; data: AdminSettingsDTO }>('/admin/settings'),
+      apiRequest<{ success: true; data: AdminProductDTO[] }>('/admin/products?status=PUBLISHED&limit=100').catch(
+        () => ({ success: true as const, data: [] as AdminProductDTO[] })
+      )
+    ])
+      .then(([settingsRes, productsRes]) => {
+        setForm(settingsRes.data);
+        setSavedSnapshot(serializeSettings(settingsRes.data));
+        setPublishedProducts(productsRes.data);
+      })
       .catch((err) => setError(err instanceof Error ? err.message : 'Unable to load settings.'))
       .finally(() => setLoading(false));
   }, []);
+
+  const isDirty = useMemo(() => {
+    if (!form || !savedSnapshot) return false;
+    return serializeSettings(form) !== savedSnapshot;
+  }, [form, savedSnapshot]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [isDirty]);
+
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isDirty &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        currentLocation.search !== nextLocation.search)
+  );
+
+  const toggleFeaturedProduct = (productId: string) => {
+    if (!form) return;
+    const current = form.featuredProductIds ?? [];
+    if (current.includes(productId)) {
+      setForm({ ...form, featuredProductIds: current.filter((id) => id !== productId) });
+    } else if (current.length < 12) {
+      setForm({ ...form, featuredProductIds: [...current, productId] });
+    }
+  };
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
@@ -47,6 +121,7 @@ export function SettingsPage() {
           homepageHeadline: form.homepageHeadline,
           homepageSubheadline: form.homepageSubheadline,
           homepageBannerAssetId: form.homepageBannerAssetId,
+          featuredProductIds: form.featuredProductIds ?? [],
           aboutTitle: form.aboutTitle,
           aboutContent: form.aboutContent,
           contactIntro: form.contactIntro,
@@ -61,6 +136,7 @@ export function SettingsPage() {
         }
       });
       setForm(res.data);
+      setSavedSnapshot(serializeSettings(res.data));
       await refreshPublicSite();
       success('Business settings saved and updated on the public website.');
     } catch (err) {
@@ -286,6 +362,62 @@ export function SettingsPage() {
           </section>
 
           <section className="space-y-4 rounded-lg border border-line bg-surface p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-3">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                Featured Products
+              </h2>
+              <div className="flex items-center gap-3 text-xs text-ink-muted">
+                <span>{(form.featuredProductIds ?? []).length} / 12 selected</span>
+                {(form.featuredProductIds ?? []).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, featuredProductIds: [] })}
+                    className="text-accent hover:underline cursor-pointer"
+                  >
+                    Clear selection
+                  </button>
+                )}
+              </div>
+            </div>
+            <p className="text-xs text-ink-muted">
+              Choose published products to highlight on the homepage. If none are selected, recently published products appear automatically.
+            </p>
+            {publishedProducts.length === 0 ? (
+              <p className="rounded-md border border-dashed border-line bg-inset px-4 py-3 text-xs text-ink-muted">
+                No published products available yet.
+              </p>
+            ) : (
+              <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                {publishedProducts.map((product) => {
+                  const selected = (form.featuredProductIds ?? []).includes(product.id);
+                  const disabled = !selected && (form.featuredProductIds ?? []).length >= 12;
+                  return (
+                    <label
+                      key={product.id}
+                      className={`flex items-center gap-3 rounded-md border px-3 py-2 text-xs transition-colors ${
+                        selected
+                          ? 'border-accent/45 bg-accent/10 text-ink'
+                          : 'border-line bg-inset text-ink-secondary hover:border-line-strong'
+                      } ${disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer'}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        disabled={disabled}
+                        onChange={() => toggleFeaturedProduct(product.id)}
+                      />
+                      <span className="min-w-0 flex-1 truncate font-medium">{product.title}</span>
+                      {product.sku && (
+                        <span className="shrink-0 font-mono text-[10px] text-ink-muted">{product.sku}</span>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-4 rounded-lg border border-line bg-surface p-5">
             <h2 className="border-b border-line-subtle pb-3 text-xs font-semibold uppercase tracking-wider text-ink-secondary">
               SEO Defaults
             </h2>
@@ -314,9 +446,79 @@ export function SettingsPage() {
               value={form.seoSiteUrl}
               onChange={(e) => setForm({ ...form, seoSiteUrl: e.target.value })}
             />
+            <div>
+              <p className="mb-1.5 text-xs font-medium text-ink-secondary">Default Open Graph Image</p>
+              <div className="flex items-center gap-3">
+                {form.seoOgImage?.url && (
+                  <img
+                    src={form.seoOgImage.url}
+                    alt="Default Open Graph"
+                    className="h-14 w-24 rounded border border-line bg-canvas object-cover"
+                  />
+                )}
+                <Button variant="outline" size="sm" onClick={() => setPickerField('og')}>
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  {form.seoOgImage ? 'Change OG Image' : 'Select OG Image'}
+                </Button>
+                {form.seoOgImage && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setForm({ ...form, seoOgImageAssetId: null, seoOgImage: null })}
+                  >
+                    Clear
+                  </Button>
+                )}
+              </div>
+              <p className="mt-1.5 text-[11px] text-ink-muted">
+                Used as the preview image when catalog links are shared on social platforms.
+              </p>
+            </div>
           </section>
 
-          <div className="flex justify-end">
+          <section className="space-y-4 rounded-lg border border-line bg-surface p-5">
+            <h2 className="border-b border-line-subtle pb-3 text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+              Inquiry Protection (CAPTCHA Escalation)
+            </h2>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <label className="flex items-start gap-3 text-xs text-ink-secondary cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.captchaEnabled)}
+                  onChange={(e) => setForm({ ...form, captchaEnabled: e.target.checked })}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="block font-medium text-ink">Enable CAPTCHA escalation</span>
+                  <span className="text-[11px] text-ink-muted">
+                    Requires <code className="font-mono">CAPTCHA_PROVIDER=turnstile</code> and{' '}
+                    <code className="font-mono">CAPTCHA_SECRET_KEY</code> configured on the server to verify challenges.
+                  </span>
+                </span>
+              </label>
+              <div className="w-full sm:w-48">
+                <Input
+                  label="Escalation Threshold"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={String(form.captchaEscalationThreshold ?? 3)}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      captchaEscalationThreshold: Math.max(1, Math.min(100, Number.parseInt(e.target.value, 10) || 1))
+                    })
+                  }
+                  hint="Requests before CAPTCHA challenge (1–100)."
+                />
+              </div>
+            </div>
+          </section>
+
+          <div className="flex items-center justify-end gap-4">
+            {isDirty && (
+              <span className="text-xs font-medium text-[#e8a872]">Unsaved changes</span>
+            )}
             <Button type="submit" variant="primary" size="lg" loading={saving}>
               <Save className="h-4 w-4" />
               Save Settings
@@ -329,6 +531,16 @@ export function SettingsPage() {
         open={Boolean(pickerField)}
         onClose={() => setPickerField(null)}
         onSelect={handleMediaSelect}
+      />
+
+      <ConfirmDialog
+        open={blocker.state === 'blocked'}
+        onClose={() => blocker.reset?.()}
+        onConfirm={() => blocker.proceed?.()}
+        destructive
+        title="Leave without saving?"
+        description="You have unsaved business settings changes. If you leave this page now, those changes will be lost."
+        confirmLabel="Leave Without Saving"
       />
     </AdminLayout>
   );

@@ -26,6 +26,7 @@ export function ProductEditPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmType, setConfirmType] = useState<'archive' | 'purge' | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState(0);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -150,7 +151,16 @@ export function ProductEditPage() {
         <div className="flex flex-wrap items-center gap-2">
           {product && <ProductStatusBadge status={product.status} />}
           {product && (
-            <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const ordered = [...product.images].sort((a, b) => a.order - b.order);
+                const coverIdx = ordered.findIndex((img) => img.isCover);
+                setPreviewIndex(coverIdx >= 0 ? coverIdx : 0);
+                setPreviewOpen(true);
+              }}
+            >
               <Eye className="h-3.5 w-3.5" />
               Preview
             </Button>
@@ -256,56 +266,90 @@ export function ProductEditPage() {
             description="Public storefront preview (respects price visibility rules). Draft content remains private until published."
             maxWidth="max-w-3xl"
           >
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <div className="overflow-hidden rounded-lg border border-line bg-canvas">
-                {product.coverImage?.url ? (
-                  <img
-                    src={product.coverImage.url}
-                    alt={product.coverImage.altText || product.title}
-                    className="aspect-[4/3] w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex aspect-[4/3] items-center justify-center text-xs text-ink-muted">
-                    No cover image attached
-                  </div>
-                )}
-              </div>
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {product.category && (
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-accent">
-                      {product.category.name}
-                    </span>
-                  )}
-                  <AvailabilityBadge status={product.availability} />
-                </div>
-                <h2 className="text-xl font-semibold text-ink">{product.title}</h2>
-                <div className="space-x-3 text-xs text-ink-muted">
-                  {product.brand && <span>Brand: {product.brand}</span>}
-                  {product.sku && <span className="font-mono">SKU: {product.sku}</span>}
-                </div>
-                <div className="rounded-md border border-line bg-inset px-4 py-3 font-mono text-sm text-ink">
-                  {product.priceMode === 'FIXED' && product.priceAmountMinor !== null
-                    ? formatMinorUnits(product.priceAmountMinor, product.currency)
-                    : product.priceMode === 'ON_REQUEST'
-                      ? <span className="font-sans text-ink-secondary">Price on request</span>
-                      : <span className="font-sans text-ink-muted">Contact for pricing (hidden publicly)</span>}
-                </div>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
-                  {product.description || 'No description entered yet.'}
-                </p>
-                {product.specifications.length > 0 && (
-                  <dl className="divide-y divide-line-subtle overflow-hidden rounded-md border border-line bg-inset text-xs">
-                    {product.specifications.map((s, idx) => (
-                      <div key={idx} className="grid grid-cols-3 gap-2 px-3 py-2">
-                        <dt className="font-medium text-ink-secondary">{s.key}</dt>
-                        <dd className="col-span-2 text-ink">{s.value}</dd>
+            {(() => {
+              const gallery = [...product.images]
+                .sort((a, b) => a.order - b.order)
+                .filter((img) => Boolean(img.url));
+              const activeImage = gallery[previewIndex] ?? (product.coverImage?.url ? product.coverImage : null);
+              return (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                  <div className="space-y-3">
+                    <div className="overflow-hidden rounded-lg border border-line bg-canvas">
+                      {activeImage?.url ? (
+                        <img
+                          src={activeImage.url}
+                          alt={activeImage.altText || product.title}
+                          className="aspect-[4/3] w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex aspect-[4/3] items-center justify-center text-xs text-ink-muted">
+                          No cover image attached
+                        </div>
+                      )}
+                    </div>
+                    {gallery.length > 1 && (
+                      <div className="grid grid-cols-5 gap-2" role="list" aria-label="Preview gallery thumbnails">
+                        {gallery.map((img, idx) => (
+                          <button
+                            key={`${img.assetId}-${idx}`}
+                            type="button"
+                            onClick={() => setPreviewIndex(idx)}
+                            aria-label={`Preview image ${idx + 1}${img.isCover ? ' (Cover)' : ''}`}
+                            aria-current={idx === previewIndex ? 'true' : undefined}
+                            className={`overflow-hidden rounded border bg-canvas transition-colors cursor-pointer ${
+                              idx === previewIndex
+                                ? 'border-accent ring-1 ring-accent/40'
+                                : 'border-line hover:border-line-strong'
+                            }`}
+                          >
+                            <img
+                              src={img.url!}
+                              alt={img.altText || `${product.title} ${idx + 1}`}
+                              className="aspect-[4/3] w-full object-cover"
+                            />
+                          </button>
+                        ))}
                       </div>
-                    ))}
-                  </dl>
-                )}
-              </div>
-            </div>
+                    )}
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {product.category && (
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-accent">
+                          {product.category.name}
+                        </span>
+                      )}
+                      <AvailabilityBadge status={product.availability} />
+                    </div>
+                    <h2 className="text-xl font-semibold text-ink">{product.title}</h2>
+                    <div className="space-x-3 text-xs text-ink-muted">
+                      {product.brand && <span>Brand: {product.brand}</span>}
+                      {product.sku && <span className="font-mono">SKU: {product.sku}</span>}
+                    </div>
+                    <div className="rounded-md border border-line bg-inset px-4 py-3 font-mono text-sm text-ink">
+                      {product.priceMode === 'FIXED' && product.priceAmountMinor !== null
+                        ? formatMinorUnits(product.priceAmountMinor, product.currency)
+                        : product.priceMode === 'ON_REQUEST'
+                          ? <span className="font-sans text-ink-secondary">Price on request</span>
+                          : <span className="font-sans text-ink-muted">Contact for pricing (hidden publicly)</span>}
+                    </div>
+                    <p className="whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
+                      {product.description || 'No description entered yet.'}
+                    </p>
+                    {product.specifications.length > 0 && (
+                      <dl className="divide-y divide-line-subtle overflow-hidden rounded-md border border-line bg-inset text-xs">
+                        {product.specifications.map((s, idx) => (
+                          <div key={idx} className="grid grid-cols-3 gap-2 px-3 py-2">
+                            <dt className="font-medium text-ink-secondary">{s.key}</dt>
+                            <dd className="col-span-2 text-ink">{s.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </Modal>
         </div>
       )}

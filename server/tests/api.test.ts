@@ -353,6 +353,13 @@ describe('Synexus Softwares Product Catalog API — Full Integration & Security 
   });
 
   it('11. enforces optimistic concurrency (If-Match) and slug redirects', async () => {
+    const missingIfMatch = await editorAgent
+      .patch(`/api/v1/admin/products/${productFixedId}`)
+      .set('X-CSRF-Token', editorCsrf)
+      .send({ title: 'Should Fail Without Version' });
+    expect(missingIfMatch.status).toBe(428);
+    expect(missingIfMatch.body.error.code).toBe('PRECONDITION_REQUIRED');
+
     const stale = await editorAgent
       .patch(`/api/v1/admin/products/${productFixedId}`)
       .set('X-CSRF-Token', editorCsrf)
@@ -566,6 +573,20 @@ describe('Synexus Softwares Product Catalog API — Full Integration & Security 
     const notFound = await request(app).get('/api/v1/nonexistent');
     expect(notFound.status).toBe(404);
     expect(notFound.body.error.requestId).toBeTruthy();
+
+    const specRes = await request(app).get('/api/v1/openapi.json');
+    expect(specRes.status).toBe(200);
+    expect(specRes.body.paths['/health/live']).toBeDefined();
+    expect(specRes.body.paths['/health/ready']).toBeDefined();
+    expect(specRes.body.paths['/categories/{slug}']).toBeDefined();
+    expect(specRes.body.paths['/auth/change-password']).toBeDefined();
+    expect(specRes.body.paths['/auth/mfa/setup']).toBeDefined();
+    expect(specRes.body.paths['/auth/mfa/enable']).toBeDefined();
+    expect(specRes.body.paths['/auth/mfa/disable']).toBeDefined();
+    expect(specRes.body.paths['/admin/products/bulk']).toBeDefined();
+    expect(specRes.body.paths['/admin/media/jobs']).toBeDefined();
+    expect(specRes.body.paths['/admin/media/jobs/{id}/retry']).toBeDefined();
+    expect(specRes.body.paths['/admin/media/reconcile']).toBeDefined();
   });
 
   it('18. rejects unknown DTO fields (.strict) and duplicate specification keys (FR-T03)', async () => {

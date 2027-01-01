@@ -5,6 +5,7 @@ import { ProductCard } from '../../components/public/ProductCard';
 import { WhatsAppButton } from '../../components/public/WhatsAppButton';
 import { Skeleton } from '../../components/ui';
 import { useSite } from '../../context/SiteContext';
+import { getResponsiveImageUrl, getResponsiveSrcSet } from '../../lib/image';
 import { useSeo } from '../../lib/seo';
 
 export function HomePage() {
@@ -59,7 +60,10 @@ export function HomePage() {
               <div className="overflow-hidden rounded-lg border border-line bg-surface">
                 {heroImage ? (
                   <img
-                    src={heroImage}
+                    src={getResponsiveImageUrl(heroImage, 1200)}
+                    srcSet={getResponsiveSrcSet(heroImage)}
+                    sizes="(max-width: 1024px) 100vw, 42vw"
+                    decoding="async"
                     alt={site?.homepageBanner?.altText || site?.businessName || 'Product showcase'}
                     className="aspect-[4/3] w-full object-cover"
                   />

@@ -400,11 +400,16 @@ export async function updateProduct(
 ) {
   if (!mongoose.Types.ObjectId.isValid(id)) throw Errors.badRequest('Invalid product ID.');
   const expectedVersion = parseIfMatchVersion(ifMatchHeader);
+  if (expectedVersion === null) {
+    throw Errors.preconditionRequired(
+      'The If-Match header with the current product version is required to update a product.'
+    );
+  }
 
   const product = await Product.findById(id);
   if (!product || product.status === 'PURGED') throw Errors.notFound('Product not found.');
 
-  if (expectedVersion !== null && product.version !== expectedVersion) {
+  if (product.version !== expectedVersion) {
     throw Errors.preconditionFailed(
       'This product was updated by another session. Reload the latest version before saving your changes.',
       { currentVersion: product.version, expectedVersion }

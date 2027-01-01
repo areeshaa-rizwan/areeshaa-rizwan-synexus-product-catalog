@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Image as ImageIcon, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { Image as ImageIcon, Pencil, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { uploadImageViaCloudinary } from '../../components/admin/MediaPicker';
-import { Alert, Badge, Button, ConfirmDialog, EmptyState, Input, Pagination, Skeleton } from '../../components/ui';
+import { Alert, Badge, Button, ConfirmDialog, EmptyState, Input, Modal, Pagination, Skeleton } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { apiRequest, buildQueryString } from '../../lib/api';
@@ -38,6 +38,9 @@ export function MediaLibraryPage() {
   const [uploadAlt, setUploadAlt] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<AdminMediaAssetDTO | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [editTarget, setEditTarget] = useState<AdminMediaAssetDTO | null>(null);
+  const [editAltText, setEditAltText] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,6 +87,30 @@ export function MediaLibraryPage() {
       showError(err instanceof Error ? err.message : 'Upload failed.');
     } finally {
       setUploading(false);
+    }
+  };
+
+  const openEdit = (asset: AdminMediaAssetDTO) => {
+    setEditTarget(asset);
+    setEditAltText(asset.defaultAltText || '');
+  };
+
+  const handleSaveAltText = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    setSavingEdit(true);
+    try {
+      await apiRequest(`/admin/media/${editTarget.id}`, {
+        method: 'PATCH',
+        body: { defaultAltText: editAltText.trim() }
+      });
+      success('Media alt text updated.');
+      setEditTarget(null);
+      await load();
+    } catch (err) {
+      showError(err instanceof Error ? err.message : 'Unable to update alt text.');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -212,19 +239,29 @@ export function MediaLibraryPage() {
                         ? `Used in ${asset.referenceCount}`
                         : 'Unused'}
                     </Badge>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(asset)}
-                      disabled={(asset.referenceCount ?? 0) > 0}
-                      title={
-                        (asset.referenceCount ?? 0) > 0
-                          ? 'Remove all references before deleting'
-                          : 'Delete image'
-                      }
-                      className="rounded-md border border-transparent p-1.5 text-[#eba0a0] hover:border-danger/30 hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(asset)}
+                        title="Edit default alt text"
+                        className="rounded-md border border-transparent p-1.5 text-ink-secondary hover:border-line hover:bg-elevated hover:text-ink cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(asset)}
+                        disabled={(asset.referenceCount ?? 0) > 0}
+                        title={
+                          (asset.referenceCount ?? 0) > 0
+                            ? 'Remove all references before deleting'
+                            : 'Delete image'
+                        }
+                        className="rounded-md border border-transparent p-1.5 text-[#eba0a0] hover:border-danger/30 hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -235,6 +272,42 @@ export function MediaLibraryPage() {
           </div>
         </>
       )}
+
+      <Modal
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        title="Edit Media Alt Text"
+        description={editTarget?.originalFilename || editTarget?.publicId}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleSaveAltText} className="space-y-4">
+          {editTarget && (
+            <div className="overflow-hidden rounded-md border border-line bg-canvas">
+              <img
+                src={editTarget.url}
+                alt={editAltText || editTarget.originalFilename}
+                className="aspect-[16/9] w-full object-contain"
+              />
+            </div>
+          )}
+          <Input
+            label="Default Alt Text"
+            placeholder="Describe this image for accessibility and SEO"
+            maxLength={300}
+            value={editAltText}
+            onChange={(e) => setEditAltText(e.target.value)}
+            hint="Used as the default alt text when attaching this image to products or settings."
+          />
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="outline" size="sm" onClick={() => setEditTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="sm" loading={savingEdit}>
+              Save Alt Text
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

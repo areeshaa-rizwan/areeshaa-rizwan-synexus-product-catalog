@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { SiteProvider } from './context/SiteContext';
 import { ToastProvider } from './context/ToastContext';
@@ -32,128 +32,137 @@ import { SettingsPage } from './pages/admin/SettingsPage';
 import { AuditLogsPage } from './pages/admin/AuditLogsPage';
 import { AccountSecurityPage } from './pages/admin/AccountSecurityPage';
 
-export function App() {
+function AppLayout() {
   return (
-    <BrowserRouter>
-      <ToastProvider>
-        <SiteProvider>
-          <AuthProvider>
-            <Routes>
-              {/* Public Routes */}
-              <Route path="/" element={<HomePage />} />
-              <Route path="/products" element={<ProductsPage />} />
-              <Route path="/products/:slug" element={<ProductDetailPage />} />
-              <Route path="/categories/:slug" element={<CategoryPage />} />
-              <Route path="/about" element={<AboutPage />} />
-              <Route path="/contact" element={<ContactPage />} />
-
-              {/* Admin Public Auth Routes */}
-              <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-              <Route path="/admin/login" element={<LoginPage />} />
-              <Route path="/admin/forgot-password" element={<ForgotPasswordPage />} />
-              <Route path="/admin/reset-password" element={<ResetPasswordPage />} />
-              <Route path="/admin/accept-invite" element={<AcceptInvitePage />} />
-
-              {/* Admin Protected Routes (Editor + Owner) */}
-              <Route
-                path="/admin/dashboard"
-                element={
-                  <ProtectedRoute>
-                    <DashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/products"
-                element={
-                  <ProtectedRoute>
-                    <ProductsListPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/products/new"
-                element={
-                  <ProtectedRoute>
-                    <ProductCreatePage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/products/:id/edit"
-                element={
-                  <ProtectedRoute>
-                    <ProductEditPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/categories"
-                element={
-                  <ProtectedRoute>
-                    <CategoriesPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/media"
-                element={
-                  <ProtectedRoute>
-                    <MediaLibraryPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/inquiries"
-                element={
-                  <ProtectedRoute>
-                    <InquiriesPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/security"
-                element={
-                  <ProtectedRoute>
-                    <AccountSecurityPage />
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Owner-Only Routes */}
-              <Route
-                path="/admin/users"
-                element={
-                  <ProtectedRoute requiredRole="OWNER">
-                    <UsersPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/settings"
-                element={
-                  <ProtectedRoute requiredRole="OWNER">
-                    <SettingsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/audit"
-                element={
-                  <ProtectedRoute requiredRole="OWNER">
-                    <AuditLogsPage />
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Catch-all 404 */}
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </AuthProvider>
-        </SiteProvider>
-      </ToastProvider>
-    </BrowserRouter>
+    <ToastProvider>
+      <SiteProvider>
+        <AuthProvider>
+          <Outlet />
+        </AuthProvider>
+      </SiteProvider>
+    </ToastProvider>
   );
+}
+
+const router = createBrowserRouter([
+  {
+    element: <AppLayout />,
+    children: [
+      // Public Routes
+      { path: '/', element: <HomePage /> },
+      { path: '/products', element: <ProductsPage /> },
+      { path: '/products/:slug', element: <ProductDetailPage /> },
+      { path: '/categories/:slug', element: <CategoryPage /> },
+      { path: '/about', element: <AboutPage /> },
+      { path: '/contact', element: <ContactPage /> },
+
+      // Admin Public Auth Routes
+      { path: '/admin', element: <Navigate to="/admin/dashboard" replace /> },
+      { path: '/admin/login', element: <LoginPage /> },
+      { path: '/admin/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/admin/reset-password', element: <ResetPasswordPage /> },
+      { path: '/admin/accept-invite', element: <AcceptInvitePage /> },
+
+      // Admin Protected Routes (Editor + Owner)
+      {
+        path: '/admin/dashboard',
+        element: (
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: '/admin/products',
+        element: (
+          <ProtectedRoute>
+            <ProductsListPage />
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: '/admin/products/new',
+        element: (
+          <ProtectedRoute>
+            <ProductCreatePage />
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: '/admin/products/:id/edit',
+        element: (
+          <ProtectedRoute>
+            <ProductEditPage />
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: '/admin/categories',
+        element: (
+          <ProtectedRoute>
+            <CategoriesPage />
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: '/admin/media',
+        element: (
+          <ProtectedRoute>
+            <MediaLibraryPage />
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: '/admin/inquiries',
+        element: (
+          <ProtectedRoute>
+            <InquiriesPage />
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: '/admin/security',
+        element: (
+          <ProtectedRoute>
+            <AccountSecurityPage />
+          </ProtectedRoute>
+        )
+      },
+
+      // Owner-Only Routes
+      {
+        path: '/admin/users',
+        element: (
+          <ProtectedRoute requiredRole="OWNER">
+            <UsersPage />
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: '/admin/settings',
+        element: (
+          <ProtectedRoute requiredRole="OWNER">
+            <SettingsPage />
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: '/admin/audit',
+        element: (
+          <ProtectedRoute requiredRole="OWNER">
+            <AuditLogsPage />
+          </ProtectedRoute>
+        )
+      },
+
+      // Catch-all 404
+      { path: '*', element: <NotFoundPage /> }
+    ]
+  }
+]);
+
+export function App() {
+  return <RouterProvider router={router} />;
 }
 
 export default App;
