@@ -15,16 +15,18 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "24.19.0"
       - key: PORT
         value: 10000
       - key: TRUST_PROXY
         value: 1
       - key: COOKIE_SECURE
-        value: true
+        value: "true"
       - key: COOKIE_SAME_SITE
         value: lax
       - key: REQUIRE_OWNER_MFA
-        value: false
+        value: "false"
       - key: BCRYPT_ROUNDS
         value: 12
       - key: SESSION_TTL_HOURS
